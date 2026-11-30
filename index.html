@@ -324,6 +324,14 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .srow-b{width:100%;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;text-align:right}
 .srow-out{margin-top:18px}
 .st-page .sec-title{font-size:13px;color:var(--muted);margin-bottom:0}
+.pin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin-top:8px}
+.pin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:12px 0;cursor:pointer;text-align:right;color:var(--text)}
+.pin-lbl{font-size:13px;font-weight:600}
+.pin-sw{position:relative;flex:none;width:42px;height:22px;border-radius:11px;background:#c5cbd6;transition:background .2s}
+.pin-sw i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.pin-sw.on{background:var(--pri)}
+.pin-sw.on i{left:22px}
+.pin-chg{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:12px 0;text-align:right;font-size:13px;font-weight:600;color:var(--deep);cursor:pointer}
 .st-page .opt{padding:10px 14px}
 .st-page .opt span{font-size:13px}
 .st-page .opt .sub{font-size:12px}
@@ -360,13 +368,6 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .ka-v.flash{color:#1e9e62;font-weight:600}
 .ka-act{display:flex;justify-content:flex-start;margin:10px 6px 0}
 .ka-btn{border:0;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:8px 16px;min-width:96px;border-radius:999px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.12)}
-.ka-btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:999px;padding:10px 18px;font:inherit;font-weight:700;color:#fff;cursor:pointer;transition:background .25s}
-.ka-btn.ok{background:#1e9e62}
-.ka-btn.chk{background:#e0a100}
-.ka-btn.bad{background:#c0392b}
-.ka-pulse{width:9px;height:9px;border-radius:50%;background:#fff;display:inline-block}
-.ka-btn.chk .ka-pulse{animation:kaBlink 1s infinite}
-@keyframes kaBlink{0%,100%{opacity:1}50%{opacity:.25}}
 .ka-btn.ok{background:#1e9e62}
 .ka-btn.bad{background:#c0392b}
 .mail-ok{display:inline-flex;align-items:center;gap:4px;flex:none;color:#1e7a4c;font-size:11px;font-weight:700;white-space:nowrap}
@@ -1780,17 +1781,42 @@ function renderNow(){
     return;
   }
 
+  if(V.view === 'soundPage'){
+    const isKey = V.snd === 'key';
+    const on = isKey ? keyMode() === 'on' : S.snSave !== false;
+    m.innerHTML = pageHead(isKey ? 'صدای کلیدها' : 'صدای ثبت و ویرایش', 'settings') + `
+      <div class="pin-card">
+        <button type="button" class="pin-row" data-a="soundToggle" data-v="${isKey ? 'key' : 'save'}" role="switch" aria-checked="${on}">
+          <span class="pin-lbl">${isKey ? 'فعال‌سازی صدای کلیدها' : 'فعال‌سازی صدای ثبت و ویرایش'}</span>
+          <span class="pin-sw ${on ? 'on' : ''}"><i></i></span>
+        </button>
+      </div>`;
+    return;
+  }
+
+  if(V.view === 'pinPage'){
+    const on = !!S.pin;
+    m.innerHTML = pageHead('رمز ورود', 'settings') + `
+      <div class="pin-card">
+        <button type="button" class="pin-row" data-a="pinToggle" role="switch" aria-checked="${on}">
+          <span class="pin-lbl">فعال‌سازی قفل ورود به برنامه</span>
+          <span class="pin-sw ${on ? 'on' : ''}"><i></i></span>
+        </button>
+        ${on ? '<button type="button" class="pin-chg" data-a="pinChange">تغییر پین کد</button>' : ''}
+      </div>`;
+    return;
+  }
+
   if(V.view === 'settings'){
     kaLoadOnce();
     m.innerHTML = pageHead('تنظیمات', 'menu') + `
       <div class="st-page">
       ${emailSection(4)}
       <div class="srow">
-        <button class="srow-b" data-a="pinToggle">پین کد امنیتی: ${S.pin ? 'فعال' : 'غیرفعال'}</button>
-        ${S.pin ? '<button class="srow-b" data-a="pinChange">تغییر پین</button>' : ''}
+        <button class="srow-b" data-a="pinPageOpen">پین کد امنیتی: ${S.pin ? 'فعال' : 'غیرفعال'}</button>
         <button class="srow-b off-restore" onclick="showBackupAsk()" style="cursor:pointer;display:block;text-align:right"><span style="display:block;font-size:15px;font-weight:700">پشتیبان‌گیری</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px">آخرین پشتیبان‌گیری: ${onLastBackupTxt()}</span></button>
-        <button class="srow-b" data-a="keySoundOpen">صدای کلیدها: ${({on:'فعال', off:'خاموش'})[keyMode()]}</button>
-        <button class="srow-b" data-a="saveSoundOpen">صدای ثبت و ویرایش: ${S.snSave === false ? 'خاموش' : 'فعال'}</button>
+        <button class="srow-b" data-a="soundPageOpen" data-v="key">صدای کلیدها: ${({on:'فعال', off:'خاموش'})[keyMode()]}</button>
+        <button class="srow-b" data-a="soundPageOpen" data-v="save">صدای ثبت و ویرایش: ${S.snSave === false ? 'خاموش' : 'فعال'}</button>
         <button class="srow-b srow-out" data-a="authLogout">خروج از حساب</button>
         <button class="srow-b" data-a="authOthers">خروج از سایر دستگاه‌ها</button>
         <button class="srow-b" data-a="usageTable">مصرف و سقف</button>
@@ -2679,6 +2705,40 @@ async function sendCode(to, code, purpose){
   a.click();
   return 'mail';
 }
+/* تغییر رمز ورود (وقتی وارد حساب هستید): اول رمز فعلی بررسی می‌شود، بعد رمز جدید ذخیره می‌شود */
+function togglePassVis(id){
+  const el = document.getElementById(id); if(!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+function passChangeSheet(){
+  return `<h2 style="margin:0 0 12px;font-size:13px;font-weight:600">تغییر رمز ورود</h2>
+    <label style="display:block;font-size:13px;color:var(--muted);margin:10px 0 4px">رمز فعلی</label>
+    <div style="position:relative"><input id="pc-old" type="password" autocomplete="current-password" style="width:100%;padding:12px 44px 12px 12px;border:1px solid var(--line);border-radius:14px;font:inherit"><button type="button" onclick="togglePassVis('pc-old')" aria-label="نمایش رمز" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:none;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <label style="display:block;font-size:13px;color:var(--muted);margin:10px 0 4px">رمز جدید (حداقل ۶ کاراکتر)</label>
+    <div style="position:relative"><input id="pc-new" type="password" autocomplete="new-password" style="width:100%;padding:12px 44px 12px 12px;border:1px solid var(--line);border-radius:14px;font:inherit"><button type="button" onclick="togglePassVis('pc-new')" aria-label="نمایش رمز" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:none;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <label style="display:block;font-size:13px;color:var(--muted);margin:10px 0 4px">تکرار رمز جدید</label>
+    <div style="position:relative"><input id="pc-new2" type="password" autocomplete="new-password" style="width:100%;padding:12px 44px 12px 12px;border:1px solid var(--line);border-radius:14px;font:inherit"><button type="button" onclick="togglePassVis('pc-new2')" aria-label="نمایش رمز" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:none;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button type="button" onclick="closeSheet()" style="flex:1;padding:13px;border:1px solid var(--line);background:#fff;color:var(--deep);border-radius:16px;font:inherit;font-size:13px;font-weight:600">انصراف</button>
+      <button type="button" onclick="passChangeSave()" style="flex:1.3;padding:13px;border:none;background:linear-gradient(135deg,#22b573,#1e9e62);color:#fff;border-radius:16px;font:inherit;font-size:13px;font-weight:600;box-shadow:0 8px 18px rgba(30,158,98,.35)">تغییر رمز</button>
+    </div>`;
+}
+async function passChangeSave(){
+  const oldP = (document.getElementById('pc-old') || {}).value || '';
+  const n1 = (document.getElementById('pc-new') || {}).value || '';
+  const n2 = (document.getElementById('pc-new2') || {}).value || '';
+  if(!oldP){ alert('رمز فعلی را وارد کنید.'); return; }
+  if(n1.length < 6){ alert('رمز جدید باید حداقل ۶ کاراکتر باشد.'); return; }
+  if(n1 !== n2){ alert('رمز جدید با تکرارش یکسان نیست.'); return; }
+  if(!supabaseClient || !cloudUser || !S.email){ alert('ابتدا وارد حساب شوید.'); return; }
+  const chk = await supabaseClient.auth.signInWithPassword({ email: S.email, password: oldP });
+  if(chk.error){ alert('رمز فعلی درست نیست.'); return; }
+  const { error } = await supabaseClient.auth.updateUser({ password: n1 });
+  if(error){ alert('تغییر رمز انجام نشد. دوباره تلاش کنید.'); return; }
+  alert('رمز ورود با موفقیت تغییر کرد.');
+  closeSheet();
+}
+
 async function emailSend(){
   const v = val('f-mail').trim();
   if(!mailOk(v)){ alert('ایمیل معتبر وارد کنید.'); return; }
@@ -2694,7 +2754,8 @@ function emailSection(topPx=22){
   const row = S.email
     ? `<div class="mail-row"><span class="mail-txt"><b>ایمیل حساب</b><small>${esc(S.email)}</small></span><span class="mail-ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>ایمیل ثبت شده</span></div>`
     : `<button class="opt" data-a="emailEdit"><span>افزودن ایمیل</span><span class="sub">${ICON.chev}</span></button>`;
-  return `<div class="sec-title" style="margin:${topPx}px 4px 0">ایمیل</div><div class="opt-list" style="margin-top:8px">${row}</div>`;
+  const passRow = S.email ? `<button class="opt" data-a="passChange"><span style="font-size:13px;font-weight:600">تغییر رمز ورود</span><span class="sub">${ICON.chev}</span></button>` : '';
+  return `<div class="sec-title" style="margin:${topPx}px 4px 0">ایمیل</div><div class="opt-list" style="margin-top:8px">${row}${passRow}</div>`;
 }
 
 function pinSection(){
@@ -4121,16 +4182,9 @@ function kaText(){
 }
 /* سبز: آنلاین، یا اینکه آخرین بروزرسانی سرور خوانده شده و اینترنت وصل است (برنامه تراکنش‌ها را انجام می‌دهد) */
 function kaOn(){ return !!navigator.onLine && !!((cloudUser && cloudReady && LIVE_OK) || (KA.state === 'ok' && !!KA.t)); }
-/* وضعیت دکمه: سبز = آنلاین، زرد = در حال بررسی، قرمز = بدون اتصال (با زدن دکمه، بررسی دوباره انجام می‌شود) */
-function kaStatus(){
-  if(KA_BUSY || KA.state === 'loading') return 'chk';
-  return kaOn() ? 'on' : 'off';
-}
 function kaBtnHTML(){
-  const st = kaStatus();
-  const label = st === 'chk' ? 'در حال بررسی' : st === 'on' ? 'آنلاین' : 'بدون اتصال';
-  const cls = st === 'on' ? 'ok' : st === 'chk' ? 'chk' : 'bad';
-  return `<button type="button" class="ka-btn ${cls}" id="ka-dot" onclick="kaRetry()"><span class="ka-pulse"></span>${label}</button>`;
+  const on = kaOn();
+  return `<button type="button" class="ka-btn ${on ? 'ok' : 'bad'}" id="ka-dot" onclick="kaRetry()">${on ? 'آنلاین' : 'وصل شو'}</button>`;
 }
 function kaPaint(){
   const on0 = kaOn();
@@ -4141,9 +4195,9 @@ function kaPaint(){
   const el = document.getElementById('ka-v'), dot = document.getElementById('ka-dot');
   if(el) el.textContent = kaText();
   if(dot){
-    const st = kaStatus();
-    dot.innerHTML = '<span class="ka-pulse"></span>' + (st === 'chk' ? 'در حال بررسی' : st === 'on' ? 'آنلاین' : 'بدون اتصال');
-    dot.classList.toggle('ok', st === 'on'); dot.classList.toggle('chk', st === 'chk'); dot.classList.toggle('bad', st === 'off');
+    const on = kaOn();
+    dot.textContent = on ? 'آنلاین' : 'وصل شو';
+    dot.classList.toggle('ok', on); dot.classList.toggle('bad', !on);
   }
 }
 /* دکمهٔ قرمز: دستی دوباره به سرور وصل می‌شود */
@@ -4883,10 +4937,12 @@ document.addEventListener('click', async e => {
     case 'pinActivate': pinActivate(); break;
     case 'pinDisable': pinDisable(); break;
     case 'pinChange': pinChange(); break;
+    case 'pinPageOpen': goTo({view:'pinPage'}); break;
     case 'pinToggle': pinToggle(); break;
     case 'lkAbort': LK.locked = false; LK.fromSettings = false; LK.buf = ''; LK.newPin = ''; LK.err = ''; renderLock(); render(); break;
     case 'lkForgot': lkForgot(); break;
     case 'lkCancel': LK.mode = 'unlock'; LK.buf = ''; LK.err = ''; LK.showPad = false; renderLock(); break;
+    case 'passChange': openSheet(passChangeSheet()); break;
     case 'emailEdit': openSheet(SHEETS.emailStep('enter')); break;
     case 'emailMore': openSheet(SHEETS.emailOpts()); break;
     case 'emailSend': emailSend(); break;
@@ -5334,6 +5390,18 @@ document.addEventListener('click', async e => {
     case 'doArch': setArchived(c.id, el.dataset.v === '1'); playBell(); closeSheet(); goTo({view:'list', openId:p.id}, true); break;
     case 'archOpen': goTo({view:'archive', openId:p.id}); break;
     case 'archBack': history.back(); break;
+    case 'soundPageOpen': goTo({view:'soundPage', snd: el.dataset.v}); break;
+    case 'soundToggle': {
+      if(el.dataset.v === 'key'){
+        const nm = keyMode() === 'on' ? 'off' : 'on';
+        S.keyMode = nm; S.snd = nm !== 'off'; save();
+        if(nm === 'on') softTone(480, 640, 0.22, 'sine');
+      }else{
+        S.snSave = S.snSave === false; save();
+        if(S.snSave) playBell();
+      }
+      render(); break;
+    }
     case 'saveSoundOpen': saveSoundSheet(); break;
     case 'saveModeSet': {
       const on = el.dataset.v === 'on';
