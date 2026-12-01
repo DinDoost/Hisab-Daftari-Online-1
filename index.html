@@ -324,6 +324,11 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .srow-b{width:100%;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;text-align:right}
 .srow-out{margin-top:18px}
 .st-page .sec-title{font-size:13px;color:var(--muted);margin-bottom:0}
+.cnt-chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:5px 9px;border:1px solid var(--line);border-radius:12px;background:var(--card);line-height:1.2}
+.cnt-chip small{font-size:10px;margin-bottom:4px;font-weight:600;color:var(--muted);white-space:nowrap}
+.cnt-chip b{font-size:15px;font-weight:700;color:var(--deep);direction:ltr}
+.cq-lbl{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}
+.cq-cnt{font-size:13px;margin-top:5px;font-weight:600;color:var(--muted);direction:ltr}
 .pc-btn{position:relative}
 .pc-btn.busy{color:transparent!important;pointer-events:none}
 .pc-btn.busy::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:btnspin .7s linear infinite}
@@ -1390,19 +1395,26 @@ function nbOnline(){
   return true;
 }
 function nbShort(t){ t = (t || '').split('\n')[0]; return t.length > 80 ? t.slice(0, 80) + '…' : t; }
+function nbNum(x){
+  const L = NY.filter(y => y.nb === x.nb).sort((p, q) => p.r - q.r);
+  const i = L.findIndex(y => y.id === x.id);
+  return i < 0 ? x.r : i + 1;
+}
 function nbRowsHTML(b){
   const q = NBQ.trim().toLowerCase();
+  const qd = q.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const qn = /^\d+$/.test(qd) ? parseInt(qd, 10) : 0;
   const all = NY.filter(x => x.nb === b.id);
   const L = all
     .filter(x => (!NBFROM || x.dt >= NBFROM) && (!NBTO || x.dt <= NBTO))
-    .filter(x => !q || (x.s || '').toLowerCase().includes(q) || (x.b || '').toLowerCase().includes(q))
-    .sort((x, y) => x.r - y.r);
+    .filter(x => !q || (x.s || '').toLowerCase().includes(q) || (x.b || '').toLowerCase().includes(q) || (qn && nbNum(x) === qn))
+    .sort((x, y) => (qn ? ((nbNum(y) === qn) - (nbNum(x) === qn)) : 0) || (x.r - y.r));
   if(!L.length) return `<p class="hint" style="margin:8px 4px">${all.length ? 'یادداشتی پیدا نشد.' : 'هنوز یادداشتی ثبت نشده است.'}</p>`;
   return L.map(x => {
     const open = NBEXP.has(x.id);
     return `<div class="lg-row nb-row">
       <div class="lg-main" data-a="nbNoteToggle" data-id="${esc(x.id)}" style="cursor:pointer">
-        <b>${x.r}. ${esc(x.s || 'بدون موضوع')}</b>
+        <b>${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}</b>
         ${open ? `<p style="white-space:pre-wrap;line-height:1.9;margin:6px 0">${esc(x.b)}</p>` : `<span>${esc(nbShort(x.b))}</span>`}
         <small>${esc(x.dt)}</small>
       </div>
@@ -1437,7 +1449,7 @@ function renderNotebooks(m){
     <header class="top">
       <span class="net-dot ${netOnline() ? 'on' : 'off'}"><i>${netOnline() ? 'آنلاین' : 'آفلاین'}</i></span>
       <button class="title-btn" data-a="nbPickToggle">${esc(b.n)} <span class="caret">${NBPICK ? '▴' : '▾'}</span></button>
-      <span class="sp"></span>
+      <span class="cnt-chip"><small>تعداد یادداشت‌ها</small><b>${NY.filter(x => x.nb === b.id).length}</b></span>
     </header>
     ${NBPICK ? `<div style="margin:4px 0 12px">
       ${NB.map(x => nbCard(x, x.id === b.id, 'nbSwitch', true)).join('')}
@@ -2647,7 +2659,7 @@ function partySection(p){
     </div>
     <div class="opt-list" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button></div>
     
-    <div class="cq-wrap"><span class="cq-lbl">مشتریان</span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
+    <div class="cq-wrap"><span class="cq-lbl">مشتریان<small class="cq-cnt">${p.c.filter(c => !isArch(c)).length}</small></span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
     <div class="list">
       ${custs.length ? custs.map(c => {
         const b = custBal(c), col = colorFor(c.n);
@@ -5172,14 +5184,14 @@ document.addEventListener('click', async e => {
     case 'nbNoteView': {
       const x = NY.find(n => n.id === el.dataset.id);
       if(!x) break;
-      openSheet(sheetHead(`${x.r}. ${esc(x.s || 'بدون موضوع')}`) + `
+      openSheet(sheetHead(`${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}`) + `
         <small style="color:var(--muted)">${esc(x.dt)}</small>
         <p style="white-space:pre-wrap;line-height:1.9;margin:12px 4px">${esc(x.b)}</p>`); break;
     }
     case 'nbNoteMenu': {
       const x = NY.find(n => n.id === el.dataset.id);
       if(!x) break;
-      openSheet(sheetHead(`${x.r}. ${esc(x.s || 'بدون موضوع')}`) + `<div class="opt-list">
+      openSheet(sheetHead(`${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}`) + `<div class="opt-list">
         <button class="opt" data-a="nbNoteEdit" data-id="${esc(x.id)}"><span>ویرایش</span></button>
         <button class="opt" data-a="nbNoteDelOpen" data-id="${esc(x.id)}"><span>حذف</span></button>
       </div>`); break;
@@ -5202,7 +5214,7 @@ document.addEventListener('click', async e => {
       if(!ok){ showToast('ویرایش یادداشت انجام نشد.'); return; }
       Object.assign(x, { s, b: bt, dt });
       closeSheet(); NBEXP.add(x.id); render();
-      openSheet(sheetHead(`${x.r}. ${esc(x.s || 'بدون موضوع')}`) + `
+      openSheet(sheetHead(`${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}`) + `
         <small style="color:var(--muted)">${esc(x.dt)}</small>
         <p style="white-space:pre-wrap;line-height:1.9;margin:12px 4px">${esc(x.b)}</p>`);
       playBell(); showToast('یادداشت ویرایش شد', true);
