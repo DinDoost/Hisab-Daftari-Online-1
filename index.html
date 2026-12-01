@@ -324,6 +324,12 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .srow-b{width:100%;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;text-align:right}
 .srow-out{margin-top:18px}
 .st-page .sec-title{font-size:13px;color:var(--muted);margin-bottom:0}
+.nb-top{position:relative;min-height:44px}
+.nb-top .title-btn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:68%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbq-wrap{position:relative;flex:1;min-width:0;display:flex}
+.nbq-wrap input{flex:1;width:100%;padding-left:46px}
+.nbq-cnt{position:absolute;left:12px;top:50%;transform:translateY(-50%);min-width:26px;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--deep);font-size:13px;font-weight:700;text-align:center;direction:ltr;pointer-events:none;line-height:1.4}
+#nbq::-webkit-search-cancel-button{display:none}
 .cnt-chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:58px;padding:5px 9px;border:1px solid var(--line);border-radius:12px;background:var(--card);line-height:1.2}
 .cnt-chip small{font-size:10px;margin-bottom:4px;font-weight:600;color:var(--muted);white-space:nowrap}
 .cnt-chip b{font-size:15px;font-weight:700;color:var(--deep);direction:ltr}
@@ -1446,10 +1452,9 @@ function renderNotebooks(m){
   const b = NB.find(x => x.id === V.openId);
   if(!b){ goTo({view:'nbList'}, true); return; }
   m.innerHTML = `
-    <header class="top">
+    <header class="top nb-top">
       <span class="net-dot ${netOnline() ? 'on' : 'off'}"><i>${netOnline() ? 'آنلاین' : 'آفلاین'}</i></span>
       <button class="title-btn" data-a="nbPickToggle">${esc(b.n)} <span class="caret">${NBPICK ? '▴' : '▾'}</span></button>
-      <span class="cnt-chip"><small>تعداد یادداشت‌ها</small><b>${NY.filter(x => x.nb === b.id).length}</b></span>
     </header>
     ${NBPICK ? `<div style="margin:4px 0 12px">
       ${NB.map(x => nbCard(x, x.id === b.id, 'nbSwitch', true)).join('')}
@@ -1458,7 +1463,7 @@ function renderNotebooks(m){
       </button>
     </div>` : ''}
     ${NBPICK ? '' : `    <div class="lg-bar">
-      <input id="nbq" type="search" placeholder="جستجو در موضوع یا متن..." value="${esc(NBQ)}">
+      <div class="nbq-wrap"><input id="nbq" type="search" placeholder="جستجو در موضوع یا متن..." value="${esc(NBQ)}"><span class="nbq-cnt">${NY.filter(x => x.nb === b.id).length}</span></div>
       <button type="button" class="ic" data-a="nbCalOpen" aria-label="فیلتر تاریخ">${ICON.cal}</button>
     </div>
     ${(NBFROM || NBTO) ? `<div class="hint" style="margin:8px 4px">یادداشت‌ها از ${esc(NBFROM || '…')} تا ${esc(NBTO || '…')} <button class="pbtn" data-a="nbClearDate"><span>نمایش همه</span></button></div>` : ''}
