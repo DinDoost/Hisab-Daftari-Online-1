@@ -1865,7 +1865,7 @@ function renderNow(){
         </div>
         <div class="fld">
           <span class="fi">${ICON.phone}</span>
-          <div class="fw"><label for="f-phone">شماره موبایل (الزامی)</label><input id="f-phone" type="tel" inputmode="numeric" pattern="[0-9]*" dir="ltr" autocomplete="off" maxlength="11" oninput="this.value=latin(this.value).replace(/[^0-9]/g,'').slice(0,11)"></div>
+          <div class="fw"><label for="f-phone">شماره موبایل (اختیاری)</label><input id="f-phone" type="tel" inputmode="numeric" pattern="[0-9]*" dir="ltr" autocomplete="off" maxlength="11" oninput="this.value=latin(this.value).replace(/[^0-9]/g,'').slice(0,11)"></div>
         </div>
         <div class="fld">
           <span class="fi">${ICON.note}</span>
@@ -1922,7 +1922,7 @@ function renderNow(){
         <input type="file" id="photo-input" accept="image/*" style="display:none">
         <label for="f-name">نام مشتری</label>
         <input id="f-name" value="${esc(c.n)}" maxlength="60">
-        <label for="f-phone">شماره موبایل (الزامی)</label>
+        <label for="f-phone">شماره موبایل (اختیاری)</label>
         <input id="f-phone" type="tel" inputmode="numeric" pattern="[0-9]*" dir="ltr" autocomplete="off" maxlength="11" oninput="this.value=latin(this.value).replace(/[^0-9]/g,'').slice(0,11)" value="${c.ph || ''}">
         <label for="f-ds">توضیحات (اختیاری)</label>
         <textarea id="f-ds" rows="2" maxlength="200">${esc(c.ds || '')}</textarea>
@@ -5362,9 +5362,9 @@ document.addEventListener('click', async e => {
       const ph = latin(val('f-phone')).replace(/\D/g, '');
       const ds = val('f-ds').trim();
       if(!n){ document.getElementById('f-name').focus(); alert('نام مشتری را وارد کنید.'); return; }
-      if(ph.length < 10){ document.getElementById('f-phone').focus(); alert('شماره موبایل را کامل وارد کنید.'); return; }
-      if(S.parties.some(pp => pp.c.some(cc => cc.ph === ph))){ alert('مشتری با این شماره قبلاً ثبت شده است.'); return; }
-      if(await phoneTakenElsewhere(ph)){ document.getElementById('f-phone').focus(); alert('این شماره تلفن در حساب دیگری ثبت شده است.'); return; }
+      if(ph && ph.length < 10){ document.getElementById('f-phone').focus(); alert('شماره موبایل را کامل وارد کنید یا آن را خالی بگذارید.'); return; }
+      if(ph && S.parties.some(pp => pp.c.some(cc => cc.ph === ph))){ alert('مشتری با این شماره قبلاً ثبت شده است.'); return; }
+      if(ph && await phoneTakenElsewhere(ph)){ document.getElementById('f-phone').focus(); alert('این شماره تلفن در حساب دیگری ثبت شده است.'); return; }
       const ac = latin(val('f-code')).replace(/\D/g, '');
       if(!/^[0-9]{6}$/.test(ac)){ document.getElementById('f-code').focus(); alert('کد ۶ رقمی مشتری را وارد کنید.'); return; }
       if(S.parties.some(pp => pp.c.some(cc => cc.ac === ac))){ document.getElementById('f-code').focus(); alert('این کد قبلاً برای مشتری دیگری در همین حساب استفاده شده است.'); return; }
@@ -5389,9 +5389,9 @@ document.addEventListener('click', async e => {
       const ph = latin(val('f-phone')).replace(/\D/g, '');
       const ds = val('f-ds').trim();
       if(!n){ document.getElementById('f-name').focus(); alert('نام مشتری را وارد کنید.'); return; }
-      if(ph.length < 10){ document.getElementById('f-phone').focus(); alert('شماره موبایل را کامل وارد کنید.'); return; }
-      if(S.parties.some(pp => pp.c.some(cc => cc.id !== c.id && cc.ph === ph))){ alert('مشتری با این شماره قبلاً ثبت شده است.'); return; }
-      if(await phoneTakenElsewhere(ph)){ document.getElementById('f-phone').focus(); alert('این شماره تلفن در حساب دیگری ثبت شده است.'); return; }
+      if(ph && ph.length < 10){ document.getElementById('f-phone').focus(); alert('شماره موبایل را کامل وارد کنید یا آن را خالی بگذارید.'); return; }
+      if(ph && S.parties.some(pp => pp.c.some(cc => cc.id !== c.id && cc.ph === ph))){ alert('مشتری با این شماره قبلاً ثبت شده است.'); return; }
+      if(ph && ph !== c.ph && await phoneTakenElsewhere(ph)){ document.getElementById('f-phone').focus(); alert('این شماره تلفن در حساب دیگری ثبت شده است.'); return; }
       const ac = latin(val('f-code')).replace(/\D/g, '');
       if(!/^[0-9]{6}$/.test(ac)){ document.getElementById('f-code').focus(); alert('کد ۶ رقمی مشتری را وارد کنید.'); return; }
       if(ac !== c.ac){
