@@ -1480,7 +1480,22 @@ window.addEventListener('online', () => { if(!NBSYNCED && cloudUser) nbLoad(); }
     if(ov && !ov.classList.contains('hidden')) return true;
     const a = document.activeElement;
     if(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return true;
+    if(Date.now() < (window.PICK_UNTIL || 0)) return true;
+    if(typeof CROP !== 'undefined' && CROP) return true;
+    if(typeof PHOTO !== 'undefined' && PHOTO) return true;
+    if(V.view === 'addCust' || V.view === 'custEditPage') return true;
     return false;
+  }
+  /* اثر انگشت محتوای فایل: فقط وقتی خود فایل واقعاً عوض شده باشد بروزرسانی می‌شود (نه وقتی سرور هدر متفاوت می‌دهد) */
+  async function pageHash(){
+    try{
+      const r = await fetch(url, { cache:'no-store' });
+      if(!r.ok) return '';
+      const t = await r.text();
+      let h = 5381;
+      for(let i = 0; i < t.length; i++){ h = (((h << 5) + h) + t.charCodeAt(i)) | 0; }
+      return t.length + ':' + (h >>> 0).toString(36);
+    }catch(e){ return ''; }
   }
   async function buildId(){
     try{
@@ -1513,11 +1528,17 @@ window.addEventListener('online', () => { if(!NBSYNCED && cloudUser) nbLoad(); }
       const b = await buildId();
       if(!b) return;
       const saved = localStorage.getItem(KEY);
-      if(!saved){ localStorage.setItem(KEY, b); return; }
-      if(saved === b) return;
+      const savedH = localStorage.getItem(KEY + '-hash');
+      if(saved === b && savedH) return;
+      /* هدر سرور عوض شده یا اثر انگشت هنوز ذخیره نشده: با محتوای واقعی فایل بررسی می‌شود */
+      const h = await pageHash();
+      if(!h) return;
+      if(!savedH){ localStorage.setItem(KEY, b); localStorage.setItem(KEY + '-hash', h); return; }
+      if(savedH === h){ localStorage.setItem(KEY, b); return; }
       /* اگر در همین لحظه کاربر وسط کار باشد، کمی بعد دوباره بررسی می‌شود */
       if(busy() || (typeof WRITING !== 'undefined' && WRITING)) return;
       localStorage.setItem(KEY, b);
+      localStorage.setItem(KEY + '-hash', h);
       resumeAndReload();
     } finally { checking = false; }
   }
@@ -3856,11 +3877,12 @@ function avHTML(c, col){
 }
 function onPhotoChosen(input){
   const file = input.files && input.files[0];
-  input.value = '';
-  if(!file) return;
-  if(!file.type.startsWith('image/')){ alert('فقط فایل عکس انتخاب کنید.'); return; }
+  window.PICK_UNTIL = Date.now() + 20000;
+  if(!file){ input.value = ''; return; }
+  if(file.type && !file.type.startsWith('image/')){ input.value = ''; alert('فقط فایل عکس انتخاب کنید.'); return; }
   const img = new Image();
   img.onload = () => {
+    input.value = '';
     CROP = { img, zoom:1, x:0, y:0 };
     openSheet(`
       <div class="sh-h"><span>برش عکس</span><button class="ic" data-a="close" aria-label="بستن">${ICON.close}</button></div>
@@ -3888,7 +3910,7 @@ function onPhotoChosen(input){
     cv.addEventListener('pointercancel', endDrag);
     zoom.addEventListener('input', () => setZoom(parseFloat(zoom.value)));
   };
-  img.onerror = () => alert('این فایل عکس باز نشد.');
+  img.onerror = () => { input.value = ''; alert('این فایل عکس باز نشد.'); };
   img.src = URL.createObjectURL(file);
 }
 function cropScale(){
@@ -5342,6 +5364,7 @@ document.addEventListener('click', async e => {
     case 'portalPinOk': portalPinOk(); break;
     case 'portalPinToggle': portalPinToggle(); break;
     case 'pickPhoto':
+      window.PICK_UNTIL = Date.now() + 120000;
       document.getElementById('photo-input')?.click(); break;
     case 'cropOk': {
       if(!CROP) break;
