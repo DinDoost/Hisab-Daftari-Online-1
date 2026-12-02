@@ -1883,7 +1883,7 @@ function renderNow(){
     if(!p){ V.view = 'list'; return render(); }
     m.innerHTML = pageHead('درج مشتری جدید', 'detail') + `
       ${avatarPickHTML(PHOTO ? PHOTO.url : '')}
-      <input type="file" id="photo-input" accept="image/*" style="display:none">
+      <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="onPhotoChosen(this)">
       <div class="form-card">
         <div class="fld">
           <span class="fi">${ICON.user}</span>
@@ -1945,7 +1945,7 @@ function renderNow(){
       <div class="tx-page">
         ${avatarPickHTML(PHOTO ? PHOTO.url : (PHOTO_DEL ? '' : (c.pf || '')))}
         ${(PHOTO || (c.pf && !PHOTO_DEL)) ? '<button class="btn" data-a="removePhoto" style="margin:-8px auto 16px;display:block">حذف عکس</button>' : ''}
-        <input type="file" id="photo-input" accept="image/*" style="display:none">
+        <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="onPhotoChosen(this)">
         <label for="f-name">نام مشتری</label>
         <input id="f-name" value="${esc(c.n)}" maxlength="60">
         <label for="f-phone">شماره موبایل (اختیاری)</label>
@@ -4796,9 +4796,6 @@ async function shareCustText(c, onReady){
   try{ await navigator.clipboard.writeText(text); alert('متن خلاصه کپی شد.'); }
   catch(e){ alert(text); }
 }
-document.addEventListener('change', e => {
-  if(e.target.id === 'photo-input') onPhotoChosen(e.target);
-});
 
 document.addEventListener('click', async e => {
   if(e.target.id === 'cal'){ closeCal(); return; }
@@ -5777,6 +5774,7 @@ function liveUIBusy(){
   const ov = document.querySelector('.overlay:not(.hidden)');
   const pt = document.getElementById('portal');
   const ae = document.activeElement;
+  if(Date.now() < (window.PICK_UNTIL || 0) || V.view === 'addCust' || V.view === 'custEditPage') return true;
   return !!ov || (pt && !pt.classList.contains('hidden')) || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
 }
 /* وقتی انگشت روی صفحه است یا تازه برداشته شده، تازه‌سازی پس‌زمینه صبر می‌کند تا لیست زیر انگشت شما جابه‌جا نشود */
