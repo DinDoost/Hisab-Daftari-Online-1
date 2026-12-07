@@ -277,7 +277,9 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .lp-wrap.on .pchip{padding-left:16px}
 .p-acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:8px}
 .pbtn{display:flex;align-items:center;gap:8px;padding:10px 18px;border:0;border-radius:14px;background:var(--soft);color:var(--deep);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
-.pbtn.sub{background:#fff;border:1px solid var(--line);margin-right:14px;min-width:150px;justify-content:space-between}
+.pbtn.sub{background:#fff;border:1px solid var(--line);margin-right:14px;min-width:150px;justify-content:flex-start;gap:12px}
+.rd.on{border-color:var(--ok)}
+.rd.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ok)}
 .pbtn .pk{color:var(--ok);font-weight:700}
 .pbtn.del{background:#fdecea;color:var(--neg)}
 .pbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -2645,8 +2647,10 @@ async function shareImg3(c, onReady, asPdf, build){
 
 /* ---------- main page: one selected party at a time ---------- */
 function pickRow(p){
+  const openKey = (LPSEL && LPSEL.kind === 'party') ? LPSEL.key : null;
+  const listP = openKey ? S.parties.filter(x => `party:${x.id}` === openKey) : S.parties;
   return `<div class="pick-row">
-    ${S.parties.map(x => {
+    ${listP.map(x => {
       const key = `party:${x.id}`;
       const on = LPSEL && LPSEL.key === key;
       const isSel = p && x.id === p.id;
@@ -2657,12 +2661,12 @@ function pickRow(p){
           <button class="pbtn" data-a="pEdit" data-p="${x.id}">${ICON.edit}<span>ویرایش</span></button>
           <button class="pbtn del" data-a="pDel" data-p="${x.id}">${ICON.trash}<span>حذف</span></button>
           <button class="pbtn" data-a="pCur" data-p="${x.id}"><span>مبلغ: ${CURS[x.cur] || 'تومان'}</span><span>${LPSEL.cur ? '▴' : '▾'}</span></button>
-          ${LPSEL.cur ? Object.keys(CURS).map(k => `<button class="pbtn sub" data-a="setPCur" data-p="${x.id}" data-v="${k}"><span>${CURS[k]}</span><span class="pk">${(x.cur || 'toman') === k ? '✓' : ''}</span></button>`).join('') : ''}
+          ${LPSEL.cur ? Object.keys(CURS).map(k => `<button class="pbtn sub" data-a="setPCur" data-p="${x.id}" data-v="${k}"><span class="rd ${(x.cur || 'toman') === k ? 'on' : ''}"></span><span>${CURS[k]}</span></button>`).join('') : ''}
         </div>`
           : `<button class="pmore" data-a="pMore" data-p="${x.id}" aria-label="گزینه‌ها">⋮</button>`}
       </div>`;
     }).join('')}
-    <button class="pchip add" data-a="addParty">${ICON.plus}<span>افزودن طرف حساب</span></button>
+    ${openKey ? '' : `<button class="pchip add" data-a="addParty">${ICON.plus}<span>افزودن طرف حساب</span></button>`}
   </div>`;
 }
 function partySection(p){
@@ -3752,7 +3756,7 @@ const SHEETS = {
     const label = act === 'tx' ? 'حذف تراکنش' : act === 'ledger' ? 'حذف' : act === 'ledgerAll' ? 'حذف همه تراکنش‌ها' : act === 'txs' ? 'حذف همه تراکنش‌ها' : act === 'party' ? 'حذف طرف حساب' : act === 'editParty' ? 'ادامه ویرایش' : 'حذف مشتری';
     const want = act === 'editParty' ? name : 'حذف';
     const hint = act === 'editParty'
-      ? `برای ادامه، ${isParty ? 'اسم طرف حساب' : 'اسم مشتری'} را دقیقاً بنویسید:<br><b>${esc(name)}</b>`
+      ? `برای ادامه، ${isParty ? 'اسم طرف حساب' : 'اسم مشتری'} را دقیقاً بنویسید:<br><span style="display:inline-flex;align-items:center;gap:10px"><b>${esc(name)}</b><button type="button" class="pbtn" data-a="copyName" data-txt="${esc(name)}" aria-label="کپی اسم" style="padding:6px 10px;border-radius:10px"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></span>`
       : `برای تأیید حذف، کلمه <b>حذف</b> را دقیقاً بنویسید.`;
     return sheetHead(act === 'editParty' ? 'تأیید ویرایش' : 'تأیید حذف') + `
       <p class="hint">${hint}</p>
@@ -5026,6 +5030,21 @@ document.addEventListener('click', async e => {
       if(kind === 'img') await shareImg3(cv, ready);
       else if(kind === 'text') await shareCustText(cv, ready);
       else await sharePdf3(cv, ready);
+      break;
+    }
+    case 'copyName': {
+      const txt = el.dataset.txt || '';
+      let ok = false;
+      try{ await navigator.clipboard.writeText(txt); ok = true; }catch(e){}
+      if(!ok){
+        try{
+          const ta = document.createElement('textarea');
+          ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+          document.body.appendChild(ta); ta.focus(); ta.select();
+          ok = document.execCommand('copy'); ta.remove();
+        }catch(e){}
+      }
+      showToast(ok ? 'اسم کپی شد' : 'کپی نشد', ok);
       break;
     }
     case 'pMore':
