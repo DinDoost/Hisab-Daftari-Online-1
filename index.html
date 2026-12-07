@@ -1248,6 +1248,22 @@ function custMatch(c, q){
   return digits.length > 0 && (c.ph || '').includes(digits);
 }
 function findParty(id){ return S.parties.find(p => p.id === id); }
+/* دخل و خرج هر طرف حساب جداست: شناسهٔ هر ردیف با «شناسهٔ طرف حساب~» شروع می‌شود (بدون نیاز به تغییر دیتابیس).
+   ردیف‌های قدیمی که پیشوند ندارند، برای اولین طرف حساب حساب می‌شوند. */
+let LGPID = null;
+function lgBase(id){ id = String(id); const i = id.indexOf('~'); return i > 0 ? id.slice(i + 1) : id; }
+function lgOwner(x){
+  const id = String(x.id), i = id.indexOf('~');
+  if(i > 0) return id.slice(0, i);
+  const f = (S.parties || [])[0];
+  return f ? f.id : '';
+}
+function lgPid(){
+  if(LGPID && findParty(LGPID)) return LGPID;
+  const p = findParty(V.openId) || (S.parties || [])[0];
+  return p ? p.id : '';
+}
+function lgList(){ const pid = lgPid(); return (S.ledger || []).filter(x => lgOwner(x) === pid); }
 function findCust(pid, cid){ const p = findParty(pid); return p && p.c.find(c => c.id === cid); }
 /* بایگانی: فهرست شناسه مشتری‌های بایگانی‌شده، فقط روی همین گوشی ذخیره می‌شود */
 function isArch(c){ return (S.archIds || []).includes(c.id); }
@@ -1752,7 +1768,8 @@ function renderNow(){
 
   if(V.view === 'ledger'){
     if(!Array.isArray(S.ledger)) S.ledger = [];
-    const L = S.ledger.slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
+    const L = lgList().sort((x, y) => (y.ts || 0) - (x.ts || 0));
+    const lgParty = findParty(lgPid());
     const inc = L.filter(x => x.type === 'in').reduce((s, x) => s + x.a, 0);
     const exp = L.filter(x => x.type === 'out').reduce((s, x) => s + x.a, 0);
     const rest = inc - exp;
@@ -1762,6 +1779,7 @@ function renderNow(){
         <h1>دخل و خرج</h1>
         <button type="button" class="ic" data-a="ledgerShare" aria-label="اشتراک گذاری">${ICON.share}</button>
       </header>
+      ${lgParty ? `<div class="hint" style="margin:0 4px 8px">دفتر: <b>${esc(lgParty.n)}</b></div>` : ''}
       <section class="cb-hero">
         <div class="cb-lbl">${rest < 0 ? 'کسر شما' : 'موجودی شما'}</div>
         <div class="cb-net ${rest > 0 ? 'cb-pos' : rest < 0 ? 'cb-neg' : ''}">${lgMoney(Math.abs(rest))}</div>
@@ -1825,6 +1843,7 @@ function renderNow(){
     m.innerHTML = pageHead('دخل و خرج', 'ledger') + `
       <div class="tx-page">
         <button class="pbtn del cm-btn" data-a="ledgerDelAll">${ICON.trash}<span>حذف همه تراکنش‌ها</span></button>
+        <button class="pbtn cm-btn" data-a="lgMove">${ICON.arch}<span>انتقال به حساب دیگر</span></button>
         <button class="pbtn lg-cur-open" data-a="lgCurOpen"><span>مبلغ: ${CURS[lgCurKey()]}</span><span>${V.lgOpen ? '▴' : '▾'}</span></button>
         ${V.lgOpen ? `<div class="lg-cur-list">${Object.keys(CURS).map(k => `<button type="button" class="lg-cur-row ${lgCurKey() === k ? 'on' : ''}" data-a="lgCur" data-v="${k}"><span class="lg-dot">${lgCurKey() === k ? '✓' : ''}</span><span>${CURS[k]}</span></button>`).join('')}</div>` : ''}
       </div>`;
@@ -1935,6 +1954,7 @@ function renderNow(){
         <button class="pbtn cm-btn" data-a="cMenuEdit" ${ids}>${ICON.edit}<span>ویرایش</span></button>
         <button class="pbtn del cm-btn" data-a="cDelTx" ${ids}>${ICON.trash}<span>حذف همه تراکنش‌ها</span></button>
         <button class="pbtn del cm-btn" data-a="cDel" ${ids}>${ICON.trash}<span>حذف مشتری</span></button>
+        <button class="pbtn cm-btn" data-a="cMove" ${ids}>${ICON.arch}<span>انتقال به حساب دیگر</span></button>
         ${isArch(c) ? '' : `<button class="pbtn cm-btn" data-a="cArch" ${ids}>${ICON.arch}<span>انتقال به بایگانی</span></button>`}
         ${isArch(c) ? `<button class="pbtn cm-btn" data-a="cUnarch" ${ids}>${ICON.arch}<span>خارج از بایگانی</span></button>` : ''}
       </div>`;
@@ -3645,6 +3665,25 @@ async function lkForgotOld(){
   renderLock();
 }
 
+/* ---------- انتقال به طرف حساب دیگر (مشتری یا دخل و خرج) ---------- */
+let MV = null;   /* { kind:'cust'|'ledger', pid, cid, to } */
+function mvHTML(){
+  const src = findParty(MV.pid);
+  const c = MV.kind === 'cust' && src ? findCust(src.id, MV.cid) : null;
+  const others = (S.parties || []).filter(x => x.id !== MV.pid);
+  const dst = MV.to ? findParty(MV.to) : null;
+  const title = 'انتقال به حساب دیگر';
+  if(!src || (MV.kind === 'cust' && !c)) return sheetHead(title) + '<p class="hint">مورد انتقال پیدا نشد.</p>';
+  if(!others.length) return sheetHead(title) + '<p class="hint">طرف حساب دیگری وجود ندارد. اول یک طرف حساب دیگر اضافه کنید.</p>';
+  const rows = '<div class="rd-list">' + others.map(x => `<button type="button" class="rd-row" data-a="mvPick" data-v="${x.id}"><span class="rd-c ${MV.to === x.id ? 'on' : ''}"></span><span>${esc(x.n)}</span></button>`).join('') + '</div>';
+  let msg = '<p class="hint">طرف حسابی را که می‌خواهید به آن منتقل شود انتخاب کنید.</p>';
+  if(dst){
+    const what = MV.kind === 'cust' ? `مشتری <b>${esc(c.n)}</b>` : `همه دخل و خرج <b>${esc(src.n)}</b>`;
+    const curNote = (MV.kind === 'cust' && (src.cur || 'toman') !== (dst.cur || 'toman')) ? '<br><small>توجه: واحد مبلغ این دو طرف حساب فرق دارد؛ مبلغ‌ها تغییری نمی‌کنند.</small>' : '';
+    msg = `<p class="hint">${what} از دفتر <b>${esc(src.n)}</b> به حساب <b>${esc(dst.n)}</b> منتقل می‌شود.${curNote}</p>`;
+  }
+  return sheetHead(title) + rows + msg + `<button class="btn pri-btn" data-a="mvDo" ${dst ? '' : 'disabled'}>تأیید انتقال</button>`;
+}
 /* ---------- sheets ---------- */
 function openSheet(html){
   const ovEl = document.getElementById('ov');
@@ -4018,7 +4057,7 @@ function lgShareHTML(){
       </div>`;
 }
 function lgRowsForShare(){
-  const L = (S.ledger || []).slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
+  const L = lgList().sort((x, y) => (y.ts || 0) - (x.ts || 0));
   return ledgerRows(L);
 }
 function lgSums(rows){
@@ -4822,7 +4861,7 @@ document.addEventListener('click', async e => {
   switch(a){
     case 'menu': goTo({view:'menu'}); break;
     case 'openSettings': SUI.curOpen = false; goTo({view:'settings'}); break;
-    case 'ledgerOpen': LG = { type:'out', amt:'', desc:'', date:todayStr(), hh:new Date().getHours(), mm:new Date().getMinutes(), err:'', editId:null, sel:null }; goTo({view:'ledger'}); break;
+    case 'ledgerOpen': LGPID = (findParty(V.openId) || S.parties[0] || {}).id || null; LG = { type:'out', amt:'', desc:'', date:todayStr(), hh:new Date().getHours(), mm:new Date().getMinutes(), err:'', editId:null, sel:null }; goTo({view:'ledger'}); break;
     case 'ledgerMenu': goTo({view:'ledgerMenu'}); break;
     case 'lgFilter': LGF = el.dataset.v; render(); break;
     case 'ledgerDelAll': openSheet(SHEETS.confirmDel('ledgerAll', '', null, null, null)); break;
@@ -4878,7 +4917,7 @@ document.addEventListener('click', async e => {
       if(LGBUSY) break;
       LGBUSY = true;
       el.classList.add('busy');
-      const lgEditId = LG.editId, lgNewId = uid(), lgNow = Date.now();
+      const lgEditId = LG.editId, lgNewId = lgPid() + '~' + uid(), lgNow = Date.now();
       const lgWasEdit = !!(lgEditId && S.ledger.find(x => x.id === lgEditId));
       lastLedgerErr = ''; ledgerStrict = true;
       let lgOk = false;
@@ -5313,7 +5352,8 @@ document.addEventListener('click', async e => {
       if(act === 'ledgerAll'){
         lastLedgerErr = ''; ledgerStrict = true;
         let aOk = false;
-        try{ aOk = await commitWrite(() => { S.ledger = []; }, 'همه تراکنش‌های دخل و خرج حذف شد', null); }
+        const lgAllPid = lgPid();
+        try{ aOk = await commitWrite(() => { S.ledger = (S.ledger || []).filter(x => lgOwner(x) !== lgAllPid); }, 'همه تراکنش‌های دخل و خرج حذف شد', null); }
         finally{ ledgerStrict = false; }
         if(!aOk){ if(lastLedgerErr) showToast('حذف آنلاین ناموفق: ' + lastLedgerErr); return; }
         LG = ledgerFresh(); LGF = 'all';
@@ -5337,7 +5377,7 @@ document.addEventListener('click', async e => {
       }
       if(act === 'editParty'){ openSheet(SHEETS.partyEdit(p)); return; }
       if(act === 'party'){
-        if(!await commitWrite(() => { S.parties = S.parties.filter(x => x.id !== p.id); }, 'طرف حساب حذف شد', el)) return;
+        if(!await commitWrite(() => { const dpid = p.id; S.ledger = (S.ledger || []).filter(x => lgOwner(x) !== dpid); S.parties = S.parties.filter(x => x.id !== dpid); }, 'طرف حساب حذف شد', el)) return;
         V = { view:'list', openId:null, custId:null, search:V.search, q:V.q }; history.replaceState({v:{view:'list'}}, '');
       } else if(act === 'cust'){
         if(!await commitWrite(() => { p.c = p.c.filter(x => x.id !== c.id); }, 'مشتری حذف شد', el)) return;
@@ -5465,6 +5505,45 @@ document.addEventListener('click', async e => {
         back('f-name', n); back('f-phone', ph); back('f-ds', ds); back('f-code', ac);
       }
       break;
+    }
+    case 'cMove':
+      if(!p || !c) break;
+      MV = { kind:'cust', pid:p.id, cid:c.id, to:null }; openSheet(mvHTML()); break;
+    case 'lgMove': {
+      const lp = lgPid();
+      if(!lgList().length){ showToast('دخل و خرجی برای انتقال نیست'); break; }
+      MV = { kind:'ledger', pid:lp, cid:null, to:null }; openSheet(mvHTML()); break;
+    }
+    case 'mvPick':
+      if(!MV) break;
+      MV.to = el.dataset.v; openSheet(mvHTML()); break;
+    case 'mvDo': {
+      if(!MV || !MV.to || el.disabled) break;
+      const mv = MV, src = findParty(mv.pid), dst = findParty(mv.to);
+      if(!src || !dst || src.id === dst.id) break;
+      if(mv.kind === 'cust'){
+        const cc = findCust(src.id, mv.cid);
+        if(!cc) break;
+        if(!await commitWrite(() => {
+          src.c = src.c.filter(x => x.id !== cc.id);
+          if(!dst.c.some(x => x.id === cc.id)) dst.c.push(cc);
+        }, 'مشتری منتقل شد', el)) break;
+        MV = null; closeSheet();
+        goTo({view:'list', openId:src.id}, true);
+        break;
+      }
+      lastLedgerErr = ''; ledgerStrict = true;
+      let mOk = false;
+      try{
+        mOk = await commitWrite(() => {
+          (S.ledger || []).forEach(x => { if(lgOwner(x) === src.id) x.id = dst.id + '~' + lgBase(x.id); });
+        }, 'دخل و خرج منتقل شد', el);
+      } finally { ledgerStrict = false; }
+      if(!mOk){ if(lastLedgerErr) showToast('انتقال آنلاین ناموفق: ' + lastLedgerErr); break; }
+      MV = null; LG = ledgerFresh(); LGEXP.clear();
+      closeSheet();
+      V = { view:'ledger' }; history.replaceState({v:V}, '');
+      render(); break;
     }
     case 'cArch': openSheet(SHEETS.archConfirm(p, c, true)); break;
     case 'cUnarch': openSheet(SHEETS.archConfirm(p, c, false)); break;
