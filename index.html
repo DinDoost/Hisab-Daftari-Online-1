@@ -2672,7 +2672,7 @@ function pickRow(p){
 function partySection(p){
   const t = tallyC(p.c);
   const key = `party:${p.id}`;
-  const on = LPSEL && LPSEL.key === key;
+  const on = LPSEL && LPSEL.key === key && !LPSEL.pm;
   const q = V.q.trim();
   const custs = p.c.filter(c => !isArch(c) && custMatch(c, q));
   return `
@@ -5048,7 +5048,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'pMore':
-      LPSEL = { key: `party:${el.dataset.p}`, view: V.view, kind: 'party', pid: el.dataset.p };
+      LPSEL = { key: `party:${el.dataset.p}`, view: V.view, kind: 'party', pid: el.dataset.p, pm: true };
       render(); break;
     case 'pEdit':
     case 'pDel': {
