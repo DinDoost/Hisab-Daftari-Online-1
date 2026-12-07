@@ -1248,6 +1248,22 @@ function custMatch(c, q){
   return digits.length > 0 && (c.ph || '').includes(digits);
 }
 function findParty(id){ return S.parties.find(p => p.id === id); }
+/* وقتی فهرست انتخاب (طرف حساب یا دفترچه) باز می‌شود یک مرحله به تاریخچه اضافه می‌شود.
+   هنگام انتخاب، اول آن مرحله را برمی‌داریم و بعد جای صفحهٔ قبلی را عوض می‌کنیم تا برگشت یک بار روی مورد قبلی نچرخد. */
+function afterPickPop(pk, fn){
+  if(!(history.state && history.state.pk === pk)){ fn(); return; }
+  IGN++;
+  let done = false;
+  const fin = () => { if(done) return; done = true; fn(); };
+  window.addEventListener('popstate', fin, { once:true });
+  setTimeout(() => {
+    if(done) return;
+    window.removeEventListener('popstate', fin);
+    IGN = Math.max(0, IGN - 1);
+    fin();
+  }, 500);
+  history.back();
+}
 /* دخل و خرج هر طرف حساب جداست: شناسهٔ هر ردیف با «شناسهٔ طرف حساب~» شروع می‌شود (بدون نیاز به تغییر دیتابیس).
    ردیف‌های قدیمی که پیشوند ندارند، برای اولین طرف حساب حساب می‌شوند. */
 let LGPID = null;
@@ -4958,12 +4974,17 @@ document.addEventListener('click', async e => {
       break;
     case 'close': closeSheet(); break;
     case 'search': V.search = !V.search; if(!V.search) V.q = ''; render(); break;
-    case 'selParty':
-      V.openId = el.dataset.p; V.pick = false;
-      SIMPLE_DONE = true;
-      try{ localStorage.setItem('hesab-last-party', el.dataset.p); }catch(e){}
-      history.replaceState({v:Object.assign({}, V)}, '');
-      render(); window.scrollTo(0,0); break;
+    case 'selParty': {
+      const selPid = el.dataset.p;
+      afterPickPop(1, () => {
+        V.openId = selPid; V.pick = false;
+        SIMPLE_DONE = true;
+        try{ localStorage.setItem('hesab-last-party', selPid); }catch(e){}
+        history.replaceState({v:Object.assign({}, V)}, '');
+        render(); window.scrollTo(0,0);
+      });
+      break;
+    }
     case 'togglePick':
       if(!V.pick){
         V.pick = true;
@@ -5114,7 +5135,12 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'nbOpen': NBCUR = el.dataset.p; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = ''; goTo({view:'nbook', openId: el.dataset.p}); break;
-    case 'nbSwitch': NBCUR = el.dataset.p; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = ''; goTo({view:'nbook', openId: el.dataset.p}, true); break;
+    case 'nbSwitch': {
+      const nbPid = el.dataset.p;
+      NBCUR = nbPid; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = '';
+      afterPickPop('nb', () => goTo({view:'nbook', openId: nbPid}, true));
+      break;
+    }
     case 'nbPickToggle':
       if(!NBPICK){
         NBPICK = true;
