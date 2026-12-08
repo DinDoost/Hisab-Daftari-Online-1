@@ -3008,9 +3008,41 @@ function renderLock(){
     </div>`;
   LK.shake = false;
 }
+/* قفل خودکار: با خاموش شدن صفحه، خروج از برنامه یا رفتن به برنامه/تب دیگر، اگر پین فعال باشد دوباره پین خواسته می‌شود.
+   فقط وقتی برنامه خودش گالری/فایل یا اشتراک‌گذاری باز می‌کند (که صفحه موقتاً پنهان می‌شود) قفل نمی‌شود. */
+let LOCK_SKIP_UNTIL = 0;
+function lockSkip(ms){ LOCK_SKIP_UNTIL = Date.now() + (ms || 120000); }
+(function(){
+  try{
+    const oc = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function(){ if(this.type === 'file') lockSkip(); return oc.apply(this, arguments); };
+    if(navigator.share){
+      const os = navigator.share.bind(navigator);
+      navigator.share = function(){ lockSkip(); return os.apply(null, arguments); };
+    }
+  }catch(e){}
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if(t && t.closest && t.closest('input[type=file], label[for]')){
+      const l = t.closest('label[for]');
+      const inp = t.closest('input[type=file]') || (l && document.getElementById(l.htmlFor));
+      if(inp && inp.type === 'file') lockSkip();
+    }
+  }, true);
+})();
+function lockNow(){
+  if(!S.pin || !S.loggedIn || LK.locked) return;
+  if(Date.now() < LOCK_SKIP_UNTIL) return;
+  LK.locked = true; LK.mode = 'unlock'; LK.buf = ''; LK.err = ''; LK.fromSettings = false;
+  LK.f.mail = S.email || LK.f.mail;
+  window.__hisabUnlocked = false;
+  try{ renderLock(); render(); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) lockNow(); });
+window.addEventListener('pagehide', () => { lockNow(); });
 function lkUnlock(){
   startLive();
-  try{ sessionStorage.setItem('hisab_unlocked', '1'); }catch(e){}
+  window.__hisabUnlocked = true;   /* فقط در همین بار باز شدن صفحه؛ با بازکردن دوباره لینک دوباره PIN خواسته می‌شود */
   LK.locked = false; LK.buf = ''; LK.err = ''; LK.showPad = false; LK.fromSettings = false;
   renderLock(); soundForward(); render();
 }
@@ -6007,7 +6039,7 @@ async function initCloudSession(){
   if(!supabaseClient){
     /* کتابخانه ابری در دسترس نیست (مثلاً آفلاین): اگر قبلاً وارد شده‌اید، با PIN و اطلاعات ذخیره‌شده باز شود */
     if(S.loggedIn && S.email){
-      let su = false; try{ su = sessionStorage.getItem('hisab_unlocked') === '1'; }catch(e){}
+      const su = !!window.__hisabUnlocked;
       if(S.pin && !su){ LK.locked = true; LK.mode = 'unlock'; LK.buf = ''; LK.err = ''; LK.f.mail = S.email; renderLock(); render(); }
       else lkUnlock();
       return;
@@ -6038,8 +6070,7 @@ async function initCloudSession(){
   nbUseUser();
   S.loggedIn = true; delete S.passHash; delete S.reg;
   LK.f.mail = S.email || cloudUser.email || '';
-  let stillUnlocked = false;
-  try{ stillUnlocked = sessionStorage.getItem('hisab_unlocked') === '1'; }catch(e){}
+  const stillUnlocked = !!window.__hisabUnlocked;
   if(S.pin && !stillUnlocked){ LK.locked = true; LK.mode = 'unlock'; LK.buf = ''; LK.err = ''; renderLock(); render(); }
   else lkUnlock();
   /* اطلاعات ابری در پس‌زمینه خوانده می‌شود؛ اگر اینترنت نباشد، همان اطلاعات ذخیره‌شده نمایش داده می‌شود */
