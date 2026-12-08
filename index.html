@@ -393,6 +393,7 @@ html,body{touch-action:pan-x pan-y;-ms-touch-action:pan-x pan-y}
 .ka-btn{border:0;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:8px 16px;min-width:96px;border-radius:999px;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.12)}
 .ka-btn.ok{background:#1e9e62}
 .ka-btn.bad{background:#c0392b}
+.ka-btn.wait{background:#e67e22}
 .mail-ok{display:inline-flex;align-items:center;gap:4px;flex:none;color:#1e7a4c;font-size:11px;font-weight:700;white-space:nowrap}
 .mail-ok svg{width:14px;height:14px;stroke:#1e7a4c;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .mail-txt small{color:var(--muted);font-size:13px;direction:ltr;text-align:left;overflow-wrap:anywhere;word-break:break-all;white-space:normal}
@@ -4339,7 +4340,7 @@ function kaText(){
 function kaOn(){ return !!navigator.onLine && !!((cloudUser && cloudReady && LIVE_OK) || (KA.state === 'ok' && !!KA.t)); }
 function kaBtnHTML(){
   const on = kaOn();
-  return `<button type="button" class="ka-btn ${on ? 'ok' : 'bad'}" id="ka-dot" onclick="kaRetry()">${on ? 'آنلاین' : 'وصل شو'}</button>`;
+  return `<button type="button" class="ka-btn ${on ? 'ok' : 'wait'}" id="ka-dot" onclick="kaRetry()">${on ? 'آنلاین' : 'در حال بررسی'}</button>`;
 }
 function kaPaint(){
   const on0 = kaOn();
@@ -4351,12 +4352,18 @@ function kaPaint(){
   if(el) el.textContent = kaText();
   if(dot){
     const on = kaOn();
-    dot.textContent = on ? 'آنلاین' : 'وصل شو';
-    dot.classList.toggle('ok', on); dot.classList.toggle('bad', !on);
+    dot.textContent = on ? 'آنلاین' : 'در حال بررسی';
+    dot.classList.toggle('ok', on); dot.classList.toggle('wait', !on); dot.classList.remove('bad');
   }
 }
 /* دکمهٔ قرمز: دستی دوباره به سرور وصل می‌شود */
-async function kaRetry(){
+let KA_RUN = false;
+async function kaRetry(silent){
+  if(KA_RUN) return;
+  KA_RUN = true;
+  try{ await kaRetryRun(silent === true); }finally{ KA_RUN = false; }
+}
+async function kaRetryRun(silent){
   KA_AT = 0; KA_BUSY = false;
   KA.state = 'loading'; kaPaint();
   let why = '';
@@ -4382,7 +4389,7 @@ async function kaRetry(){
     devSync();
   }catch(e){
     console.warn('manual reconnect:', e);
-    if(why) showToast(why);
+    if(why && !silent) showToast(why);
   }
   KA_BUSY = false;
   await kaLoad();
@@ -4423,6 +4430,8 @@ async function kaLoad(){
   KA_BUSY = false;
   kaPaint();
 }
+/* اگر آنلاین نبود، هر ۸ ثانیه خودکار دوباره بررسی می‌کند تا آنلاین شود */
+setInterval(() => { if(S.loggedIn && !kaOn() && !KA_RUN && navigator.onLine) kaRetry(true); }, 8000);
 window.addEventListener('online', () => { if(S.loggedIn && cloudUser) kaRetry(); else kaPaint(); });
 window.addEventListener('offline', () => { KA.state = 'err'; kaPaint(); });
 const CB_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
