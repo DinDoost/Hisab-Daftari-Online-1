@@ -1175,7 +1175,7 @@ const VOICE_SRC = {
 const VOICE_BUF = {}, VOICE_LOADING = {};
 let TX_NEW_SND = false, TX_DEL_SND = false, TX_EDIT_SND = false;
 /* میزان صدای گوینده: آرام / نرمال / بلند */
-const VOICE_GAIN = { low: 0.3, normal: 0.55, high: 1 };
+const VOICE_GAIN = { softer: 0.15, low: 0.3, normal: 0.55, high: 1 };
 function volMode(){ return VOICE_GAIN[S.snVol] ? S.snVol : 'normal'; }
 function saveMode(){
   if(S.snMode === 'voice' || S.snMode === 'normal' || S.snMode === 'off') return S.snMode;
@@ -3847,7 +3847,7 @@ function keySoundSheet(){
   openSheet(sheetHead('صدای کلیدها') + radioRows([['on','فعال'],['off','خاموش']], keyMode(), 'keyModeSet'));
 }
 function volSheet(){
-  openSheet(sheetHead('میزان صدای گوینده') + radioRows([['low','آرام'],['normal','نرمال'],['high','بلند']], volMode(), 'volSet'));
+  openSheet(sheetHead('میزان صدای گوینده') + radioRows([['softer','آرام‌تر'],['low','آرام'],['normal','نرمال'],['high','بلند']], volMode(), 'volSet'));
 }
 function saveSoundSheet(){
   openSheet(sheetHead('صدای ثبت و ویرایش') + radioRows([['voice','صدای گوینده'],['normal','صدای عادی'],['off','غیرفعال']], saveMode(), 'saveModeSet'));
