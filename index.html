@@ -555,6 +555,12 @@ body:has(#main > .list), body:has(#main > .lg-scroll), body:has(#main > #nbRows)
 #main:has(> .list) .cq-wrap input#cq{border:1.5px solid var(--pri) !important}
 /* خط دور قالب «دخل و خرج شخصی» به رنگ اصلی برنامه */
 #main .opt.ledger-open{border:1.5px solid var(--pri) !important}
+/* صفحه‌ی اصلی: قالب «دخل و خرج شخصی» دقیقاً دو نیم شده؛ نیمه‌ی راست دخل و خرج، نیمه‌ی چپ دفتر یادداشت‌ها */
+#main:has(> .list) > .opt-list.lg-nb-row,#main .opt-list.lg-nb-row{flex-direction:row !important;gap:8px !important}
+#main .lg-nb-row .opt.ledger-open{flex:1 1 0;min-width:0;white-space:nowrap;padding:11px 12px !important;font-size:15px !important;gap:6px}
+#main .lg-nb-row .opt.ledger-open>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#main .lg-nb-row .opt.ledger-open .sub{flex:none}
+#main .lg-nb-row .opt.ledger-open .sub svg{width:18px !important;height:18px !important}
 .lg-acts-one{display:flex;gap:10px;margin-top:14px}
 .lg-acts-one button{flex:1}
 .arch-hd{border:1.5px solid var(--pri);background:#fff;color:var(--text);border-radius:16px;padding:8px 16px;line-height:1.3;font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap;flex:none}
@@ -1473,6 +1479,23 @@ function nbFromCache(){
     if(uid) nbUseUser(uid);
   }catch(e){}
 }
+/* هر دفترچه به یک طرف حساب تعلق دارد. شناسهٔ دفترچه با «شناسهٔ طرف حساب~» شروع می‌شود (همان روش دخل و خرج)؛
+   دفترچه‌های قدیمی یا بی‌صاحب، برای اولین طرف حساب حساب می‌شوند. */
+function nbOwner(b){
+  const id = String(b.id), i = id.indexOf('~');
+  if(i > 0 && findParty(id.slice(0, i))) return id.slice(0, i);
+  const f = (S.parties || [])[0];
+  return f ? f.id : '';
+}
+/* طرف حسابی که فهرست دفترچه‌هایش الان نشان داده می‌شود */
+function nbCtxPid(){
+  if(V.pid && findParty(V.pid)) return V.pid;
+  const b = NB.find(x => x.id === V.openId);
+  if(b) return nbOwner(b);
+  const p = (S.parties || [])[0];
+  return p ? p.id : '';
+}
+function nbsOf(pid){ return NB.filter(b => nbOwner(b) === pid); }
 function nbReset(){
   NBOWNER = null; NB = []; NY = []; NBSYNCED = false; NBCUR = null; NBPICK = false; NBREADY = false;
   try{ localStorage.removeItem('hesab-nb-v1'); localStorage.removeItem('hesab-nb-cur'); }catch(e){}
@@ -1506,6 +1529,25 @@ async function nbDeleteRow(table, id){
   if(!supabaseClient || !cloudUser) return false;
   const { error } = await supabaseClient.from(table).delete().eq('id', id).eq('u', cloudUser.id);
   if(error){ console.warn(error); return false; }
+  return true;
+}
+/* انتقال دفترچه به طرف حساب دیگر: اول دفترچهٔ تازه، بعد یادداشت‌ها به آن، و در آخر دفترچهٔ قدیمی حذف می‌شود */
+async function nbMoveRemote(b, newId, notes){
+  if(!supabaseClient || !cloudUser) return false;
+  const u = cloudUser.id;
+  let r = await supabaseClient.from('nb').upsert({ id: newId, u, n: b.n, ts: b.ts }, { onConflict:'id' });
+  if(r.error){ console.warn(r.error); return false; }
+  if(notes.length){
+    const rows = notes.map(x => ({ id: x.id, u, nb: newId, r: x.r, s: x.s, b: x.b, dt: x.dt, ts: x.ts }));
+    r = await supabaseClient.from('ny').upsert(rows, { onConflict:'id' });
+    if(r.error){
+      console.warn(r.error);
+      await supabaseClient.from('nb').delete().eq('id', newId).eq('u', u);
+      return false;
+    }
+  }
+  r = await supabaseClient.from('nb').delete().eq('id', b.id).eq('u', u);
+  if(r.error) console.warn(r.error);
   return true;
 }
 function nbOnline(){
@@ -1553,23 +1595,24 @@ function renderNotebooks(m){
   nbPersist();
   if(!NBSYNCED && !NBLOADING && cloudUser && navigator.onLine) nbLoad();
   if(V.view === 'nbList'){
+    const pid = nbCtxPid(), list = nbsOf(pid);
     m.innerHTML = pageHead('دفترچه‌ها', 'menu') + `
       <div style="margin-top:8px">
-        ${NB.map(b => nbCard(b, false, 'nbOpen', false)).join('')}
+        ${list.map(b => nbCard(b, false, 'nbOpen', false)).join('')}
       </div>
-      ${NB.length ? '' : '<div class="empty">هنوز دفترچه‌ای ساخته نشده است.</div>'}
+      ${list.length ? '' : '<div class="empty">هنوز دفترچه‌ای ساخته نشده است.</div>'}
       <button class="fab" data-a="nbAdd">${ICON.plus}<span>افزودن دفترچه</span></button>`;
     return;
   }
   const b = NB.find(x => x.id === V.openId);
-  if(!b){ goTo({view:'nbList'}, true); return; }
+  if(!b){ goTo({view:'nbList', pid: nbCtxPid()}, true); return; }
   m.innerHTML = `
     <header class="top nb-top">
       <span class="net-dot ${netOnline() ? 'on' : 'off'}"><i>${netOnline() ? 'آنلاین' : 'آفلاین'}</i></span>
       <button class="title-btn" data-a="nbPickToggle">${esc(b.n)} <span class="caret">${NBPICK ? '▴' : '▾'}</span></button>
     </header>
     ${NBPICK ? `<div style="margin:4px 0 12px">
-      ${NB.map(x => nbCard(x, x.id === b.id, 'nbSwitch', true)).join('')}
+      ${nbsOf(nbCtxPid()).map(x => nbCard(x, x.id === b.id, 'nbSwitch', true)).join('')}
       <button data-a="nbAdd" style="width:100%;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;min-height:60px;border:1px dashed #9aa9c2;background:var(--card);border-radius:16px;padding:12px 14px;cursor:pointer;color:var(--deep);font-size:16px;font-weight:600">
         <span>افزودن دفترچه</span><span style="font-size:24px;line-height:1">+</span>
       </button>
@@ -1846,7 +1889,6 @@ function renderNow(){
     m.innerHTML = pageHead('منو', 'list') + `
       <div class="opt-list">
         <button class="opt" data-a="openSettings"><span>تنظیمات</span><span class="sub">${ICON.chev}</span></button>
-        <button class="opt" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button>
       </div>`;
     return;
   }
@@ -2816,7 +2858,7 @@ function partySection(p){
       </section>
       ${on ? `<div class="lp-acts hero-acts"><button class="lp-btn" data-a="lpEdit" data-k="party" data-p="${p.id}" aria-label="ویرایش">${ICON.edit}</button></div>` : ''}
     </div>
-    <div class="opt-list" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button></div>
+    <div class="opt-list lg-nb-row" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button><button class="opt ledger-open" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button></div>
     
     <div class="cq-wrap"><span class="cq-lbl">مشتریان<small class="cq-cnt">${p.c.filter(c => !isArch(c)).length}</small></span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
     <div class="list">
@@ -3811,15 +3853,16 @@ let MV = null;   /* { kind:'cust'|'ledger', pid, cid, to } */
 function mvHTML(){
   const src = findParty(MV.pid);
   const c = MV.kind === 'cust' && src ? findCust(src.id, MV.cid) : null;
+  const nbx = MV.kind === 'nb' ? NB.find(x => x.id === MV.nbId) : null;
   const others = (S.parties || []).filter(x => x.id !== MV.pid);
   const dst = MV.to ? findParty(MV.to) : null;
   const title = 'انتقال به حساب دیگر';
-  if(!src || (MV.kind === 'cust' && !c)) return sheetHead(title) + '<p class="hint">مورد انتقال پیدا نشد.</p>';
+  if(!src || (MV.kind === 'cust' && !c) || (MV.kind === 'nb' && !nbx)) return sheetHead(title) + '<p class="hint">مورد انتقال پیدا نشد.</p>';
   if(!others.length) return sheetHead(title) + '<p class="hint">طرف حساب دیگری وجود ندارد. اول یک طرف حساب دیگر اضافه کنید.</p>';
   const rows = '<div class="rd-list">' + others.map(x => `<button type="button" class="rd-row" data-a="mvPick" data-v="${x.id}"><span class="rd-c ${MV.to === x.id ? 'on' : ''}"></span><span>${esc(x.n)}</span></button>`).join('') + '</div>';
   let msg = '<p class="hint">طرف حسابی را که می‌خواهید به آن منتقل شود انتخاب کنید.</p>';
   if(dst){
-    const what = MV.kind === 'cust' ? `مشتری <b>${esc(c.n)}</b>` : `همه دخل و خرج <b>${esc(src.n)}</b>`;
+    const what = MV.kind === 'cust' ? `مشتری <b>${esc(c.n)}</b>` : MV.kind === 'nb' ? `دفترچه <b>${esc(nbx.n)}</b>` : `همه دخل و خرج <b>${esc(src.n)}</b>`;
     const curNote = (MV.kind === 'cust' && (src.cur || 'toman') !== (dst.cur || 'toman')) ? '<br><small>توجه: واحد مبلغ این دو طرف حساب فرق دارد؛ مبلغ‌ها تغییری نمی‌کنند.</small>' : '';
     msg = `<p class="hint">${what} از دفتر <b>${esc(src.n)}</b> به حساب <b>${esc(dst.n)}</b> منتقل می‌شود.${curNote}</p>`;
   }
@@ -5266,16 +5309,18 @@ document.addEventListener('click', async e => {
       render(); break;
     }
     case 'nbListOpen': {
+      const pid = (findParty(V.openId) || (S.parties || [])[0] || {}).id || null;
       const cur = NB.find(x => x.id === NBCUR);
-      if(cur){ goTo({view:'nbook', openId: cur.id}); }
-      else goTo({view:'nbList'});
+      if(cur && nbOwner(cur) === pid){ goTo({view:'nbook', openId: cur.id, pid}); }
+      else goTo({view:'nbList', pid});
       break;
     }
-    case 'nbOpen': NBCUR = el.dataset.p; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = ''; goTo({view:'nbook', openId: el.dataset.p}); break;
+    case 'nbOpen': NBCUR = el.dataset.p; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = ''; goTo({view:'nbook', openId: el.dataset.p, pid: nbCtxPid()}); break;
     case 'nbSwitch': {
       const nbPid = el.dataset.p;
       NBCUR = nbPid; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = '';
-      afterPickPop('nb', () => goTo({view:'nbook', openId: nbPid}, true));
+      const pid = nbCtxPid();
+      afterPickPop('nb', () => goTo({view:'nbook', openId: nbPid, pid}, true));
       break;
     }
     case 'nbPickToggle':
@@ -5295,7 +5340,8 @@ document.addEventListener('click', async e => {
       const n = val('f-nbn').trim();
       if(!n){ document.getElementById('f-nbn').focus(); return; }
       if(!nbOnline()) return;
-      const row = { id: uid(), u: cloudUser ? cloudUser.id : null, n, ts: Date.now() };
+      const pid = nbCtxPid();
+      const row = { id: (pid ? pid + '~' : '') + uid(), u: cloudUser ? cloudUser.id : null, n, ts: Date.now() };
       el.classList.add('busy');
       const ok = await nbSaveRow('nb', row);
       el.classList.remove('busy');
@@ -5303,7 +5349,7 @@ document.addEventListener('click', async e => {
       NB.push({ id: row.id, n, ts: row.ts }); NBREADY = true;
       NBCUR = row.id; NBPICK = false; NBQ = ''; NBFROM = ''; NBTO = '';
       closeSheet();
-      goTo({view:'nbook', openId: row.id});
+      goTo({view:'nbook', openId: row.id, pid});
       playBell(); showToast('دفترچه ساخته شد', true);
       break;
     }
@@ -5313,6 +5359,7 @@ document.addEventListener('click', async e => {
       openSheet(sheetHead(esc(b.n)) + `<div class="opt-list">
         <button class="opt" data-a="nbEditOpen" data-p="${esc(b.id)}"><span>ویرایش</span></button>
         <button class="opt" data-a="nbDelOpen" data-p="${esc(b.id)}"><span>حذف</span></button>
+        <button class="opt" data-a="nbMoveOpen" data-p="${esc(b.id)}"><span>انتقال به حساب دیگر</span></button>
       </div>`); break;
     }
     case 'nbEditOpen': {
@@ -5357,9 +5404,15 @@ document.addEventListener('click', async e => {
       NY = NY.filter(x => x.nb !== id);
       if(NBCUR === id) NBCUR = null;
       closeSheet();
-      goTo({view:'nbList'}, true);
+      goTo({view:'nbList', pid: nbCtxPid()}, true);
       playBell(); showToast('دفترچه حذف شد', true);
       break;
+    }
+    case 'nbMoveOpen': {
+      const b = NB.find(x => x.id === el.dataset.p);
+      if(!b) break;
+      MV = { kind:'nb', pid: nbOwner(b), cid: null, nbId: b.id, to: null };
+      openSheet(mvHTML()); break;
     }
     case 'nbCalOpen': openSheet(sheetHead('فیلتر تاریخ') + `
       <label>از تاریخ</label>
@@ -5697,6 +5750,24 @@ document.addEventListener('click', async e => {
         }, 'مشتری منتقل شد', el)) break;
         MV = null; closeSheet();
         goTo({view:'list', openId:src.id}, true);
+        break;
+      }
+      if(mv.kind === 'nb'){
+        const nbx = NB.find(x => x.id === mv.nbId);
+        if(!nbx || !nbOnline()) break;
+        const oldId = nbx.id, newId = dst.id + '~' + uid();
+        const notes = NY.filter(x => x.nb === oldId);
+        el.classList.add('busy');
+        const ok = await nbMoveRemote(nbx, newId, notes);
+        el.classList.remove('busy');
+        if(!ok){ showToast('انتقال دفترچه انجام نشد. دوباره تلاش کنید.'); break; }
+        nbx.id = newId;
+        NY.forEach(x => { if(x.nb === oldId) x.nb = newId; });
+        if(NBCUR === oldId) NBCUR = null;
+        NBPICK = false; NBREADY = true; nbPersist();
+        MV = null; closeSheet();
+        goTo({view:'nbList', pid: src.id}, true);
+        playBell(); showToast('دفترچه منتقل شد', true);
         break;
       }
       lastLedgerErr = ''; ledgerStrict = true;
