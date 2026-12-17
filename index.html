@@ -5823,7 +5823,6 @@ document.addEventListener('click', async e => {
     case 'volSet': {
       S.snVol = el.dataset.v; save();
       closeSheet(); render();
-      voiceLoad(); setTimeout(() => playVoice('ok'), 120);
       break;
     }
     case 'saveSoundOpen': saveSoundSheet(); break;
