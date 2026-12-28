@@ -6442,10 +6442,20 @@ async function runBackup(){
   const timeTxt = bkTimeTxt(now);
   const fname = 'daftari-' + pv('day') + '-' + pv('month') + '-' + pv('year') + '-' + ((now.getHours() % 12) || 12) + '꞉' + String(now.getMinutes()).padStart(2,'0') + '꞉' + String(now.getSeconds()).padStart(2,'0') + '.json';
   const nbData = await bkNotebooks();
+  /* تقسیم کننده مصارف: از سرور (اگر اینترنت است) یا از آخرین نسخهٔ ذخیره‌شده روی همین گوشی */
+  let splitD = null;
+  try{
+    if(supabaseClient && cloudUser && navigator.onLine){
+      const { data: sd, error: se } = await supabaseClient.from('split_state').select('d').eq('u', cloudUser.id).maybeSingle();
+      if(!se && sd && sd.d) splitD = sd.d;
+    }
+  }catch(e){}
+  if(!splitD){ try{ splitD = JSON.parse(localStorage.getItem('hesab-split-last') || 'null'); }catch(e){} }
   const payload = {
     app: 'hisab-backup', version: 1, created: now.toISOString(), backupNo: n,
     data: { cur: S.cur || 'toman', parties: S.parties || [], ledger: S.ledger || [] },
-    notebooks: { nb: nbData.nb || [], ny: nbData.ny || [] }
+    notebooks: { nb: nbData.nb || [], ny: nbData.ny || [] },
+    split: splitD || null
   };
   const blob = new Blob([JSON.stringify(payload)], { type:'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6495,9 +6505,11 @@ window.addEventListener('message', async (ev) => {
   try {
     if (op === 'load') {
       const { data, error } = await sb.from('split_state').select('d').eq('u', uid).maybeSingle();
+      if (!error && data && data.d) { try { localStorage.setItem('hesab-split-last', JSON.stringify(data.d)); } catch (e) {} }
       reply({ op, ok: !error, d: data ? data.d : null, err: error ? error.message : '' });
     } else {
       const { error } = await sb.from('split_state').upsert({ u: uid, d: m.d, ua: new Date().toISOString() }, { onConflict: 'u' });
+      if (!error) { try { localStorage.setItem('hesab-split-last', JSON.stringify(m.d)); } catch (e) {} }
       reply({ op, ok: !error, err: error ? error.message : '' });
     }
   } catch (e) { reply({ op, ok: false, err: String(e && e.message || e) }); }
