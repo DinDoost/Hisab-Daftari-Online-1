@@ -1329,6 +1329,8 @@ window.addEventListener('message', ev => {
 });
 window.addEventListener('message', ev => { if(ev.data && ev.data.t === 'split-nav-back') history.back(); });
 window.addEventListener('popstate', e => {
+  /* بازگشتی که خود برنامه برای بستن فرم تراکنش ایجاد کرده، صفحهٔ تراکنش‌ها را نباید ببندد */
+  if(V.view === 'split' && SPLIT_SYNC > 0){ SPLIT_SYNC--; return; }
   if(IGN > 0){ IGN--; return; }
   if(OV.length){
     const top = OV.pop();
