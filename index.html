@@ -578,6 +578,14 @@ body:has(#main > .list), body:has(#main > .lg-scroll), body:has(#main > #nbRows)
 .net-dot.off .net-dot-circle{background:#dc2626}
 .net-dot.on i{color:#16a34a}
 .net-dot.off i{color:#dc2626}
+.app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;margin-top:18px}
+.app-tile{display:block;width:100%;max-width:82px;justify-self:center;padding:0;border:0;background:none;cursor:pointer}
+.app-tile svg{display:block;width:100%;height:auto;overflow:visible}
+.app-tile text{font-family:inherit;font-size:15px;font-weight:800;fill:var(--text)}
+.app-tile g{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app-tile.empty{cursor:default}
+.app-tile.empty rect{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 5;opacity:.5}
+button.app-tile:active rect{opacity:.75}
 .split-opt{justify-content:space-between}
 .split-main{display:flex;align-items:center;gap:12px;min-width:0}
 .split-ic{width:44px;height:44px;border-radius:14px;background:#d63384;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 10px #d6338440}
@@ -1305,6 +1313,22 @@ function closeCal(){
   CAL.open = false; calRender();
   if(OV.includes('cal')) popOv('cal');
 }
+/* ---------- برنامه‌های منو: برای افزودن برنامهٔ جدید، یک مورد به MENU_APPS اضافه کنید ---------- */
+const MENU_APPS = [
+  { name:'تقسیم مصارف', action:'openSplit', color:'url(#scBg)',
+    art:'<defs><linearGradient id="scBg" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#46362a"/><stop offset="1" stop-color="#776250"/></linearGradient><linearGradient id="scGold" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#e2bd55"/><stop offset="1" stop-color="#b8862b"/></linearGradient></defs><g style="fill:none;stroke:url(#scGold);stroke-width:1.6"><path d="M26 50L16 77M26 50L36 77M26 56V77M74 50L64 77M74 50L84 77M74 56V77"/></g><path fill="url(#scGold)" d="M50 32Q54 38 51.500 45Q60 41 77 49L75 52Q62 48 52.500 52Q51 56 52.500 62Q55 70 52 77Q50 83 52 90Q56 93 54 97H46Q44 93 48 90Q50 83 48 77Q45 70 47.500 62Q49 56 47.500 52Q38 48 25 52L23 49Q40 41 48.500 45Q46 38 50 32ZM14 76H38Q35 85 26 85T14 76ZM62 76H86Q83 85 74 85T62 76ZM43 97H57V100H43Z"/><path fill="#b0703a" d="M27 100H73L78 104V112H22V104Z"/><path fill="#cf8e4e" d="M27 100H73L78 104H22Z"/>' }
+];
+function appGridHTML(){
+  let h = '';
+  for(let n = 0; n < MENU_APPS.length; n++){
+    const p = MENU_APPS[n];
+    h += `<button class="app-tile" data-a="${p.action}" aria-label="${p.name}"><svg viewBox="0 0 100 122">
+      <text x="50" y="15" text-anchor="middle" direction="rtl">${p.name}</text>
+      <rect x="3" y="25" width="94" height="94" rx="24" style="fill:${p.color}"/>
+      ${p.art}</svg></button>`;
+  }
+  return '<div class="app-grid">' + h + '</div>';
+}
 let SPLIT_DEPTH = 0;
 let SPLIT_LEVEL = 0, SPLIT_SYNC = 0;
 /* تقسیم کننده: صدای زنگوله همان تنظیم «صدای ثبت و ویرایش» حساب دفتری است و آنلاین ذخیره می‌شود */
@@ -1949,8 +1973,9 @@ function renderNow(){
     m.innerHTML = pageHead('منو', 'list') + `
       <div class="opt-list">
         <button class="opt" data-a="openSettings"><span>تنظیمات</span><span class="sub">${ICON.chev}</span></button>
-        <button class="opt split-opt" data-a="openSplit"><span class="split-main"><span class="split-ic"><svg viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M4 7h16"/><path d="M7 7l-3 7a3 3 0 0 0 6 0z"/><path d="M17 7l-3 7a3 3 0 0 0 6 0z"/></svg></span><span class="split-tx"><b>تقسیم کننده مصارف</b><small>محاسبه اشتراک مصارف</small></span></span><span class="sub">${ICON.chev}</span></button>
-      </div>`;
+        
+      </div>
+      ${appGridHTML()}`;
     return;
   }
 
